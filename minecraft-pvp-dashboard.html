@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minecraft PvP Server Dashboard</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #161a22;
+        --panel-2: #1c2230;
+        --line: #242c3a;
+        --text: #e6e8ee;
+        --muted: #8a93a6;
+        --accent: #5cf08a;
+        --accent-2: #7c9bff;
+        --warn: #f0c45c;
+        --pill: #232a3a;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+      }
+      header {
+        padding: 28px 32px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      header h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        letter-spacing: 0.2px;
+      }
+      header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      main {
+        padding: 20px 32px 60px;
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+      .toolbar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 18px;
+      }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--muted);
+      }
+      .field input,
+      .field select {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 8px 10px;
+        font: inherit;
+        outline: none;
+      }
+      .field input:focus,
+      .field select:focus { border-color: var(--accent-2); }
+      .range-row { display: flex; align-items: center; gap: 8px; }
+      .range-row input[type="range"] { flex: 1; }
+      .range-row .val { color: var(--accent); min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
+      .summary {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        margin-bottom: 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .summary strong { color: var(--text); }
+
+      .table-wrap {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th, td {
+        padding: 12px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      tbody tr:last-child td { border-bottom: none; }
+      tbody tr:hover { background: rgba(124, 155, 255, 0.05); }
+      th {
+        background: var(--panel-2);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        color: var(--muted);
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+      }
+      th .sort-ind {
+        display: inline-block;
+        width: 10px;
+        margin-left: 4px;
+        color: var(--accent);
+      }
+      td.name { font-weight: 600; }
+      td.players {
+        font-variant-numeric: tabular-nums;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      td.ip code {
+        background: var(--panel-2);
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        border: 1px solid var(--line);
+        cursor: pointer;
+      }
+      td.ip code:hover { border-color: var(--accent-2); }
+      .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+      .pill {
+        background: var(--pill);
+        color: var(--text);
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 11px;
+        border: 1px solid var(--line);
+      }
+      .pill.match { background: rgba(92, 240, 138, 0.15); border-color: var(--accent); color: var(--accent); }
+      .versions {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .empty {
+        padding: 40px;
+        text-align: center;
+        color: var(--muted);
+      }
+      footer {
+        margin-top: 30px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .copied-toast {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%) translateY(20px);
+        background: var(--accent);
+        color: #082b13;
+        padding: 8px 14px;
+        border-radius: 99px;
+        font-weight: 600;
+        font-size: 12px;
+        opacity: 0;
+        transition: opacity 0.2s, transform 0.2s;
+        pointer-events: none;
+      }
+      .copied-toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Minecraft PvP Server Dashboard</h1>
+      <p>
+        Compare top PvP-focused Minecraft servers. Sort any column, filter by
+        minimum players or gamemode, and click an IP to copy it.
+      </p>
+    </header>
+    <main>
+      <div class="toolbar">
+        <div class="field">
+          <label for="search">Search</label>
+          <input id="search" type="search" placeholder="Server name…" />
+        </div>
+        <div class="field">
+          <label for="gamemode">Gamemode</label>
+          <select id="gamemode">
+            <option value="">All gamemodes</option>
+            <option>Skywars</option>
+            <option>Prison</option>
+            <option>Factions</option>
+            <option>Lifesteal</option>
+            <option>BedWars</option>
+            <option>KitPvP</option>
+            <option>Survival</option>
+            <option>Skyblock</option>
+            <option>Practice</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="version">Version supported</label>
+          <select id="version">
+            <option value="">Any version</option>
+            <option>1.7</option>
+            <option>1.8</option>
+            <option>1.12</option>
+            <option>1.16</option>
+            <option>1.18</option>
+            <option>1.20</option>
+            <option>1.21</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="minPlayers">Min current players</label>
+          <div class="range-row">
+            <input id="minPlayers" type="range" min="0" max="100000" step="500" value="0" />
+            <span class="val" id="minPlayersVal">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary">
+        <span><strong id="visibleCount">0</strong> servers shown</span>
+        <span>Total players online: <strong id="totalPlayers">0</strong></span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="grid">
+          <thead>
+            <tr>
+              <th data-sort="name">Server <span class="sort-ind"></span></th>
+              <th data-sort="players">Players <span class="sort-ind">↓</span></th>
+              <th data-sort="versions">Versions <span class="sort-ind"></span></th>
+              <th data-sort="gamemodes">Gamemodes <span class="sort-ind"></span></th>
+              <th data-sort="features">Features <span class="sort-ind"></span></th>
+              <th data-sort="ip">IP <span class="sort-ind"></span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="empty" class="empty" style="display: none">
+          No servers match your filters.
+        </div>
+      </div>
+
+      <footer>
+        Player counts are representative averages; live numbers fluctuate.
+        Versions list the protocol range supported via cross-version proxies.
+      </footer>
+    </main>
+
+    <div id="toast" class="copied-toast">IP copied</div>
+
+    <script>
+      const SERVERS = [
+        {
+          name: "Hypixel",
+          players: 78000,
+          versions: ["1.8", "1.9", "1.12", "1.16", "1.18", "1.20", "1.21"],
+          gamemodes: ["BedWars", "Skywars", "Practice", "KitPvP", "Murder Mystery", "Duels"],
+          features: ["Largest network", "Ranked queues", "Custom client UI", "Anti-cheat (Watchdog)"],
+          ip: "mc.hypixel.net",
+        },
+        {
+          name: "ManaCube",
+          players: 2200,
+          versions: ["1.8", "1.12", "1.16", "1.18", "1.20", "1.21"],
+          gamemodes: ["Skyblock", "Parkour", "Survival", "Factions", "KitPvP"],
+          features: ["Seasonal resets", "Cosmetic shop", "Cross-platform Bedrock"],
+          ip: "play.manacube.com",
+        },
+        {
+          name: "Purple Prison",
+          players: 800,
+          versions: ["1.8", "1.12", "1.16", "1.20", "1.21"],
+          gamemodes: ["Prison", "KitPvP", "PvP Mines"],
+          features: ["OP Prison ranks", "Custom enchants", "PvP arenas"],
+          ip: "purpleprison.net",
+        },
+        {
+          name: "Pika Network",
+          players: 5400,
+          versions: ["1.8", "1.12", "1.16", "1.18", "1.20", "1.21"],
+          gamemodes: ["BedWars", "Skywars", "KitPvP", "Practice", "Lifesteal", "Survival"],
+          features: ["EU-based", "Tournaments", "Custom kits", "Bedrock support"],
+          ip: "play.pika-network.net",
+        },
+        {
+          name: "EnchantedMC",
+          players: 600,
+          versions: ["1.8", "1.12", "1.16", "1.20", "1.21"],
+          gamemodes: ["Prison", "Factions", "Skyblock", "KitPvP"],
+          features: ["Custom enchants", "Crate keys", "Faction wars"],
+          ip: "play.enchantedmc.net",
+        },
+        {
+          name: "Cubecraft",
+          players: 14000,
+          versions: ["1.8", "1.12", "1.16", "1.18", "1.20", "1.21"],
+          gamemodes: ["Skywars", "EggWars", "BlockWars", "Lucky Islands", "Survival"],
+          features: ["Bedrock-first", "Tournaments", "Custom maps"],
+          ip: "play.cubecraft.net",
+        },
+        {
+          name: "Hoplite",
+          players: 1800,
+          versions: ["1.8", "1.16", "1.18", "1.20", "1.21"],
+          gamemodes: ["BedWars", "Skywars", "KitPvP", "Practice"],
+          features: ["PvP-focused", "Bedrock support", "Ranked BedWars"],
+          ip: "play.hoplite.gg",
+        },
+        {
+          name: "TalonMC",
+          players: 350,
+          versions: ["1.8", "1.16", "1.20", "1.21"],
+          gamemodes: ["Lifesteal", "Survival", "KitPvP", "Factions"],
+          features: ["Hardcore Lifesteal SMP", "Custom items", "Active staff"],
+          ip: "play.talonmc.net",
+        },
+      ];
+
+      const fmt = new Intl.NumberFormat("en-US");
+
+      const state = {
+        sort: { key: "players", dir: "desc" },
+        search: "",
+        gamemode: "",
+        version: "",
+        minPlayers: 0,
+      };
+
+      const versionInRange = (versionStr, target) => {
+        if (versionStr === target) return true;
+        const v = parseFloat(versionStr);
+        const t = parseFloat(target);
+        return Math.abs(v - t) < 0.0001;
+      };
+
+      const matches = (s) => {
+        if (state.search && !s.name.toLowerCase().includes(state.search.toLowerCase())) return false;
+        if (state.gamemode && !s.gamemodes.includes(state.gamemode)) return false;
+        if (state.version && !s.versions.some((v) => versionInRange(v, state.version))) return false;
+        if (s.players < state.minPlayers) return false;
+        return true;
+      };
+
+      const sortValue = (s, key) => {
+        if (key === "name" || key === "ip") return s[key].toLowerCase();
+        if (key === "players") return s.players;
+        if (key === "versions") return s.versions.length;
+        if (key === "gamemodes") return s.gamemodes.length;
+        if (key === "features") return s.features.length;
+        return 0;
+      };
+
+      const render = () => {
+        const filtered = SERVERS.filter(matches);
+        const { key, dir } = state.sort;
+        filtered.sort((a, b) => {
+          const av = sortValue(a, key);
+          const bv = sortValue(b, key);
+          if (av < bv) return dir === "asc" ? -1 : 1;
+          if (av > bv) return dir === "asc" ? 1 : -1;
+          return 0;
+        });
+
+        const tbody = document.getElementById("rows");
+        const empty = document.getElementById("empty");
+        tbody.innerHTML = "";
+
+        if (!filtered.length) {
+          empty.style.display = "block";
+        } else {
+          empty.style.display = "none";
+          for (const s of filtered) {
+            const tr = document.createElement("tr");
+            tr.appendChild(td("name", s.name));
+            tr.appendChild(td("players", fmt.format(s.players)));
+            tr.appendChild(versionsCell(s.versions));
+            tr.appendChild(pillsCell(s.gamemodes, state.gamemode));
+            tr.appendChild(pillsCell(s.features, ""));
+            tr.appendChild(ipCell(s.ip));
+            tbody.appendChild(tr);
+          }
+        }
+
+        document.getElementById("visibleCount").textContent = filtered.length;
+        document.getElementById("totalPlayers").textContent = fmt.format(
+          filtered.reduce((sum, s) => sum + s.players, 0),
+        );
+
+        document.querySelectorAll("th[data-sort]").forEach((th) => {
+          const ind = th.querySelector(".sort-ind");
+          ind.textContent = th.dataset.sort === key ? (dir === "asc" ? "↑" : "↓") : "";
+        });
+      };
+
+      const td = (cls, text) => {
+        const el = document.createElement("td");
+        el.className = cls;
+        el.textContent = text;
+        return el;
+      };
+
+      const versionsCell = (versions) => {
+        const el = document.createElement("td");
+        el.className = "versions";
+        const sorted = [...versions].sort((a, b) => parseFloat(a) - parseFloat(b));
+        el.textContent = `${sorted[0]} – ${sorted[sorted.length - 1]}`;
+        return el;
+      };
+
+      const pillsCell = (items, highlight) => {
+        const el = document.createElement("td");
+        const wrap = document.createElement("div");
+        wrap.className = "pills";
+        for (const item of items) {
+          const span = document.createElement("span");
+          span.className = "pill" + (highlight && item === highlight ? " match" : "");
+          span.textContent = item;
+          wrap.appendChild(span);
+        }
+        el.appendChild(wrap);
+        return el;
+      };
+
+      const ipCell = (ip) => {
+        const el = document.createElement("td");
+        el.className = "ip";
+        const code = document.createElement("code");
+        code.textContent = ip;
+        code.title = "Click to copy";
+        code.addEventListener("click", () => {
+          navigator.clipboard.writeText(ip).then(showToast);
+        });
+        el.appendChild(code);
+        return el;
+      };
+
+      const toast = document.getElementById("toast");
+      let toastTimer;
+      const showToast = () => {
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 1200);
+      };
+
+      document.getElementById("search").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render();
+      });
+      document.getElementById("gamemode").addEventListener("change", (e) => {
+        state.gamemode = e.target.value;
+        render();
+      });
+      document.getElementById("version").addEventListener("change", (e) => {
+        state.version = e.target.value;
+        render();
+      });
+      const minSlider = document.getElementById("minPlayers");
+      const minVal = document.getElementById("minPlayersVal");
+      minSlider.addEventListener("input", (e) => {
+        state.minPlayers = parseInt(e.target.value, 10);
+        minVal.textContent = fmt.format(state.minPlayers);
+        render();
+      });
+
+      document.querySelectorAll("th[data-sort]").forEach((th) => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (state.sort.key === key) {
+            state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+          } else {
+            state.sort.key = key;
+            state.sort.dir = key === "players" ? "desc" : "asc";
+          }
+          render();
+        });
+      });
+
+      render();
+    </script>
+  </body>
+</html>
