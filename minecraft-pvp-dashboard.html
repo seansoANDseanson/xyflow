@@ -243,12 +243,12 @@
         <table id="grid">
           <thead>
             <tr>
-              <th data-sort="name">Server <span class="sort-ind"></span></th>
-              <th data-sort="players">Players <span class="sort-ind">↓</span></th>
-              <th data-sort="versions">Versions <span class="sort-ind"></span></th>
-              <th data-sort="gamemodes">Gamemodes <span class="sort-ind"></span></th>
-              <th data-sort="features">Features <span class="sort-ind"></span></th>
-              <th data-sort="ip">IP <span class="sort-ind"></span></th>
+              <th data-sort="name" tabindex="0">Server <span class="sort-ind"></span></th>
+              <th data-sort="players" tabindex="0">Players <span class="sort-ind">↓</span></th>
+              <th data-sort="versions" tabindex="0">Versions <span class="sort-ind"></span></th>
+              <th data-sort="gamemodes" tabindex="0">Gamemodes <span class="sort-ind"></span></th>
+              <th data-sort="features" tabindex="0">Features <span class="sort-ind"></span></th>
+              <th data-sort="ip" tabindex="0">IP <span class="sort-ind"></span></th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -336,6 +336,15 @@
 
       const fmt = new Intl.NumberFormat("en-US");
 
+      const tbodyEl = document.getElementById("rows");
+      const emptyEl = document.getElementById("empty");
+      const visibleCountEl = document.getElementById("visibleCount");
+      const totalPlayersEl = document.getElementById("totalPlayers");
+      const sortHeaders = Array.from(document.querySelectorAll("th[data-sort]"));
+      const sortIndicators = new Map(
+        sortHeaders.map((th) => [th, th.querySelector(".sort-ind")]),
+      );
+
       const state = {
         sort: { key: "players", dir: "desc" },
         search: "",
@@ -344,17 +353,10 @@
         minPlayers: 0,
       };
 
-      const versionInRange = (versionStr, target) => {
-        if (versionStr === target) return true;
-        const v = parseFloat(versionStr);
-        const t = parseFloat(target);
-        return Math.abs(v - t) < 0.0001;
-      };
-
       const matches = (s) => {
         if (state.search && !s.name.toLowerCase().includes(state.search.toLowerCase())) return false;
         if (state.gamemode && !s.gamemodes.includes(state.gamemode)) return false;
-        if (state.version && !s.versions.some((v) => versionInRange(v, state.version))) return false;
+        if (state.version && !s.versions.includes(state.version)) return false;
         if (s.players < state.minPlayers) return false;
         return true;
       };
@@ -379,14 +381,12 @@
           return 0;
         });
 
-        const tbody = document.getElementById("rows");
-        const empty = document.getElementById("empty");
-        tbody.innerHTML = "";
+        tbodyEl.innerHTML = "";
 
         if (!filtered.length) {
-          empty.style.display = "block";
+          emptyEl.style.display = "block";
         } else {
-          empty.style.display = "none";
+          emptyEl.style.display = "none";
           for (const s of filtered) {
             const tr = document.createElement("tr");
             tr.appendChild(td("name", s.name));
@@ -395,19 +395,19 @@
             tr.appendChild(pillsCell(s.gamemodes, state.gamemode));
             tr.appendChild(pillsCell(s.features, ""));
             tr.appendChild(ipCell(s.ip));
-            tbody.appendChild(tr);
+            tbodyEl.appendChild(tr);
           }
         }
 
-        document.getElementById("visibleCount").textContent = filtered.length;
-        document.getElementById("totalPlayers").textContent = fmt.format(
+        visibleCountEl.textContent = filtered.length;
+        totalPlayersEl.textContent = fmt.format(
           filtered.reduce((sum, s) => sum + s.players, 0),
         );
 
-        document.querySelectorAll("th[data-sort]").forEach((th) => {
-          const ind = th.querySelector(".sort-ind");
-          ind.textContent = th.dataset.sort === key ? (dir === "asc" ? "↑" : "↓") : "";
-        });
+        for (const th of sortHeaders) {
+          sortIndicators.get(th).textContent =
+            th.dataset.sort === key ? (dir === "asc" ? "↑" : "↓") : "";
+        }
       };
 
       const td = (cls, text) => {
@@ -420,8 +420,8 @@
       const versionsCell = (versions) => {
         const el = document.createElement("td");
         el.className = "versions";
-        const sorted = [...versions].sort((a, b) => parseFloat(a) - parseFloat(b));
-        el.textContent = `${sorted[0]} – ${sorted[sorted.length - 1]}`;
+        const sorted = [...versions].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        el.textContent = sorted.length > 1 ? `${sorted[0]} – ${sorted[sorted.length - 1]}` : sorted[0];
         return el;
       };
 
@@ -446,7 +446,10 @@
         code.textContent = ip;
         code.title = "Click to copy";
         code.addEventListener("click", () => {
-          navigator.clipboard.writeText(ip).then(showToast);
+          navigator.clipboard
+            .writeText(ip)
+            .then(showToast)
+            .catch((err) => console.error("Clipboard error:", err));
         });
         el.appendChild(code);
         return el;
@@ -480,18 +483,26 @@
         render();
       });
 
-      document.querySelectorAll("th[data-sort]").forEach((th) => {
-        th.addEventListener("click", () => {
-          const key = th.dataset.sort;
-          if (state.sort.key === key) {
-            state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
-          } else {
-            state.sort.key = key;
-            state.sort.dir = key === "players" ? "desc" : "asc";
+      const triggerSort = (th) => {
+        const key = th.dataset.sort;
+        if (state.sort.key === key) {
+          state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+        } else {
+          state.sort.key = key;
+          state.sort.dir = key === "players" ? "desc" : "asc";
+        }
+        render();
+      };
+
+      for (const th of sortHeaders) {
+        th.addEventListener("click", () => triggerSort(th));
+        th.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            triggerSort(th);
           }
-          render();
         });
-      });
+      }
 
       render();
     </script>
